@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Load-Shedding Time Manager for Rural Areas</title>
+<style>
+  body { font-family: Arial, sans-serif; margin: 0; background: #f4f7fb; color: #17233b; }
+  header { background: #14532d; color: white; padding: 28px 20px; text-align: center; }
+  main { max-width: 860px; margin: 24px auto; padding: 0 16px 32px; }
+  .card { background: white; border-radius: 14px; padding: 20px; margin-bottom: 18px;
+          box-shadow: 0 4px 18px rgba(0,0,0,.08); }
+  label { font-weight: bold; display: block; margin: 14px 0 6px; }
+  select, input { width: 100%; padding: 11px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 16px; }
+  .status { font-size: 22px; font-weight: bold; margin: 8px 0; }
+  .alert { border-radius: 10px; padding: 14px; margin-top: 14px; font-weight: bold; }
+  .safe { background: #dcfce7; color: #166534; }
+  .warning { background: #fef3c7; color: #92400e; }
+  .danger { background: #fee2e2; color: #991b1b; }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+  th, td { border: 1px solid #e2e8f0; padding: 11px; text-align: left; }
+  th { background: #ecfdf5; }
+  .note { color: #475569; font-size: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Load-Shedding Time Manager</h1>
+  <p>Area-wise power-cut schedules and advance alerts for rural areas</p>
+</header>
+
+<main>
+  <section class="card">
+    <h2>Check your area</h2>
+
+    <label for="area">Select area</label>
+    <select id="area" onchange="showSchedule()">
+      <option>Hubli Rural</option>
+      <option>Dharwad Rural</option>
+      <option>Gadag Rural</option>
+      <option>Haveri Rural</option>
+    </select>
+
+    <label for="testTime">Time to check (change this to test different cases)</label>
+    <input id="testTime" type="time" onchange="showSchedule()">
+
+    <p class="status" id="status"></p>
+    <p id="nextInfo"></p>
+    <div id="alertBox" class="alert safe"></div>
+    <p class="note">Demo schedule data is stored in the JavaScript object below and can be edited for any village or feeder.</p>
+  </section>
+
+  <section class="card">
+    <h2 id="scheduleTitle"></h2>
+    <table>
+      <thead><tr><th>Start</th><th>End</th><th>Duration</th><th>Reason</th></tr></thead>
+      <tbody id="scheduleBody"></tbody>
+    </table>
+  </section>
+</main>
+
+<script>
+// Sample daily load-shedding slots for each area.
+// Times use 24-hour format so they are easy to compare in code.
+const schedules = {
+  "Hubli Rural": [
+    { start: "06:00", end: "08:00", reason: "Morning load management" },
+    { start: "13:00", end: "15:00", reason: "Afternoon load management" },
+    { start: "19:00", end: "21:00", reason: "Evening peak load" }
+  ],
+  "Dharwad Rural": [
+    { start: "07:00", end: "09:00", reason: "Morning load management" },
+    { start: "14:00", end: "16:00", reason: "Afternoon load management" },
+    { start: "20:00", end: "22:00", reason: "Evening peak load" }
+  ],
+  "Gadag Rural": [
+    { start: "05:30", end: "07:30", reason: "Morning load management" },
+    { start: "12:30", end: "14:30", reason: "Afternoon load management" },
+    { start: "18:30", end: "20:30", reason: "Evening peak load" }
+  ],
+  "Haveri Rural": [
+    { start: "08:00", end: "10:00", reason: "Morning load management" },
+    { start: "15:00", end: "17:00", reason: "Afternoon load management" },
+    { start: "21:00", end: "23:00", reason: "Night load management" }
+  ]
+};
+
+function toMinutes(time) {
+  const parts = time.split(":");
+  return Number(parts[0]) * 60 + Number(parts[1]);
+}
+
+function durationText(slot) {
+  const minutes = toMinutes(slot.end) - toMinutes(slot.start);
+  return (minutes / 60) + " hours";
+}
+
+function showSchedule() {
+  const area = document.getElementById("area").value;
+  const selectedTime = document.getElementById("testTime").value;
+  const now = toMinutes(selectedTime);
+  const slots = schedules[area];
+
+  document.getElementById("scheduleTitle").textContent = "Today's schedule - " + area;
+  document.getElementById("scheduleBody").innerHTML = slots.map(slot =>
+    "<tr><td>" + slot.start + "</td><td>" + slot.end + "</td><td>" +
+    durationText(slot) + "</td><td>" + slot.reason + "</td></tr>"
+  ).join("");
+
+  const currentSlot = slots.find(slot =>
+    now >= toMinutes(slot.start) && now < toMinutes(slot.end));
+  const nextSlot = slots.find(slot => toMinutes(slot.start) > now);
+  const status = document.getElementById("status");
+  const nextInfo = document.getElementById("nextInfo");
+  const alertBox = document.getElementById("alertBox");
+
+  if (currentSlot) {
+    status.textContent = "Power is OFF in " + area;
+    nextInfo.textContent = "Expected restoration: " + currentSlot.end;
+    alertBox.className = "alert danger";
+    alertBox.textContent = "Load shedding is active now. Plan charging, water pumping and study time accordingly.";
+  } else if (nextSlot) {
+    const minutesLeft = toMinutes(nextSlot.start) - now;
+    status.textContent = "Power is ON in " + area;
+    nextInfo.textContent = "Next power cut: " + nextSlot.start + " to " + nextSlot.end;
+    if (minutesLeft <= 60) {
+      alertBox.className = "alert warning";
+      alertBox.textContent = "Alert: Power cut starts in " + minutesLeft + " minutes. Charge devices and store water now.";
+    } else {
+      alertBox.className = "alert safe";
+      alertBox.textContent = "No immediate alert. Next cut is in " + minutesLeft + " minutes.";
+    }
+  } else {
+    status.textContent = "Power is ON in " + area;
+    nextInfo.textContent = "No more scheduled cuts today.";
+    alertBox.className = "alert safe";
+    alertBox.textContent = "All scheduled load-shedding slots for today are over.";
+  }
+}
+
+// Start with the user's current time, then display the first schedule.
+const now = new Date();
+document.getElementById("testTime").value =
+  String(now.getHours()).padStart(2, "0") + ":" +
+  String(now.getMinutes()).padStart(2, "0");
+showSchedule();
+</script>
+</body>
+</html>
